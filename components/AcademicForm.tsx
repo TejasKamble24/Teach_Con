@@ -1,4 +1,3 @@
-
 import React, { useState, useRef } from 'react';
 import { AcademicInput, ContentType, DifficultyLevel, QuestionType } from '../types';
 
@@ -124,9 +123,8 @@ const AcademicForm: React.FC<AcademicFormProps> = ({ onSubmit, isLoading }) => {
     onSubmit(submissionData);
   };
 
-  // Determine if manual topic is mandatory based on presence of uploaded file or link
-  // Fixed TS18048: Safely access link by providing a fallback empty string
-  const isReferenceProvided = !!referenceFile || (activeRefTab === 'link' && (formData.link || '').trim().length > 0);
+  // Fixed TS18048: Safely handle potentially undefined link property
+  const isReferenceProvided = !!referenceFile || (activeRefTab === 'link' && (formData.link?.trim()?.length ?? 0) > 0);
 
   return (
     <form onSubmit={handleSubmit} className="bg-white p-8 md:p-10 rounded-[32px] shadow-xl shadow-slate-200/50 border border-slate-200 space-y-6">
@@ -231,7 +229,7 @@ const AcademicForm: React.FC<AcademicFormProps> = ({ onSubmit, isLoading }) => {
                     <input 
                       type="url"
                       name="link"
-                      value={formData.link || ''}
+                      value={formData.link ?? ''}
                       onChange={handleChange}
                       placeholder="https://example.com/topic-info"
                       className="w-full pl-12 pr-4 py-4 rounded-2xl border border-slate-200 focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 transition-all outline-none text-sm font-medium bg-white"
@@ -375,7 +373,7 @@ const AcademicForm: React.FC<AcademicFormProps> = ({ onSubmit, isLoading }) => {
             </div>
             <div>
               <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Type</label>
-              <select name="questionTypes" value={formData.difficulty} onChange={handleChange} className="w-full bg-white px-3 py-2 rounded-xl border border-slate-200 text-sm font-semibold text-slate-700 outline-none">
+              <select name="questionTypes" value={formData.questionTypes} onChange={handleChange} className="w-full bg-white px-3 py-2 rounded-xl border border-slate-200 text-sm font-semibold text-slate-700 outline-none">
                 <option value={QuestionType.MCQ}>MCQ</option>
                 <option value={QuestionType.SHORT_ANSWER}>Short Answer</option>
                 <option value={QuestionType.LONG_ANSWER}>Long Answer</option>
