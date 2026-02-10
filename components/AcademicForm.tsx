@@ -123,8 +123,8 @@ const AcademicForm: React.FC<AcademicFormProps> = ({ onSubmit, isLoading }) => {
     onSubmit(submissionData);
   };
 
-  // Fixed TS18048: Safely handle potentially undefined link property
-  const isReferenceProvided = !!referenceFile || (activeRefTab === 'link' && (formData.link?.trim()?.length ?? 0) > 0);
+  // Fixed TS18048: Safely handle potentially undefined link property by explicit check
+  const isReferenceProvided = !!referenceFile || (activeRefTab === 'link' && !!formData.link && formData.link.trim().length > 0);
 
   return (
     <form onSubmit={handleSubmit} className="bg-white p-8 md:p-10 rounded-[32px] shadow-xl shadow-slate-200/50 border border-slate-200 space-y-6">
@@ -229,7 +229,7 @@ const AcademicForm: React.FC<AcademicFormProps> = ({ onSubmit, isLoading }) => {
                     <input 
                       type="url"
                       name="link"
-                      value={formData.link ?? ''}
+                      value={formData.link || ''}
                       onChange={handleChange}
                       placeholder="https://example.com/topic-info"
                       className="w-full pl-12 pr-4 py-4 rounded-2xl border border-slate-200 focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 transition-all outline-none text-sm font-medium bg-white"
