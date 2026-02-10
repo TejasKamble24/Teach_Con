@@ -123,8 +123,8 @@ const AcademicForm: React.FC<AcademicFormProps> = ({ onSubmit, isLoading }) => {
     onSubmit(submissionData);
   };
 
-  // Fixed TS18048: Safely handle potentially undefined link property by explicit check
-  const isReferenceProvided = !!referenceFile || (activeRefTab === 'link' && !!formData.link && formData.link.trim().length > 0);
+  // Fixed TS18048: Using nullish coalescing to ensure string type for trim()
+  const isReferenceProvided = !!referenceFile || (activeRefTab === 'link' && (formData.link ?? '').trim().length > 0);
 
   return (
     <form onSubmit={handleSubmit} className="bg-white p-8 md:p-10 rounded-[32px] shadow-xl shadow-slate-200/50 border border-slate-200 space-y-6">
@@ -145,7 +145,6 @@ const AcademicForm: React.FC<AcademicFormProps> = ({ onSubmit, isLoading }) => {
           </div>
         </div>
 
-        {/* Improved Reference Content Section */}
         <div className="col-span-1 md:col-span-2">
           <label className="block text-xs font-bold text-slate-400 uppercase tracking-widest mb-2 ml-1">Reference Content (Optional)</label>
           <div className="bg-slate-50 border border-slate-200 rounded-3xl overflow-hidden">

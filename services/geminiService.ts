@@ -1,14 +1,8 @@
-
 import { GoogleGenAI, GenerateContentResponse } from "@google/genai";
 import { AcademicInput, ContentType } from "../types";
 
-// Create a helper to initialize the AI client
-// Always use the API_KEY directly from process.env.API_KEY
 const getAiClient = () => new GoogleGenAI({ apiKey: process.env.API_KEY as string });
 
-/**
- * Helper to wrap functions with exponential backoff retry logic for 429 errors
- */
 async function withRetry<T>(fn: () => Promise<T>, maxRetries = 3, initialDelay = 1000): Promise<T> {
   let lastError: any;
   for (let i = 0; i <= maxRetries; i++) {
@@ -34,8 +28,8 @@ async function withRetry<T>(fn: () => Promise<T>, maxRetries = 3, initialDelay =
 }
 
 export const generateAcademicContent = async (input: AcademicInput) => {
-  // Use gemini-3-pro-preview for high-quality academic reasoning
-  const modelName = 'gemini-3-pro-preview';
+  // Use gemini-3-flash-preview for high reliability and speed
+  const modelName = 'gemini-3-flash-preview';
   const ai = getAiClient();
   
   const systemInstruction = `
@@ -61,7 +55,6 @@ export const generateAcademicContent = async (input: AcademicInput) => {
   const config: any = {
     systemInstruction,
     temperature: 0.7,
-    thinkingConfig: { thinkingBudget: 4000 }
   };
 
   if (input.link) {
@@ -76,7 +69,6 @@ export const generateAcademicContent = async (input: AcademicInput) => {
     }
   }
 
-  // Set task-specific instructions
   if (input.contentType === ContentType.SESSION_NOTES) {
     prompt += `\n\nTask: Generate SESSION NOTES. Include Key Concepts, Explanations, and Practice Questions.`;
   } else if (input.contentType === ContentType.SESSION_PLAN) {
@@ -103,14 +95,16 @@ export const generateAcademicContent = async (input: AcademicInput) => {
   }
 
   try {
-    // Wrap the API call with the retry logic and explicitly type the response to fix 'unknown' type errors
     const response: GenerateContentResponse = await withRetry(() => ai.models.generateContent({
       model: modelName,
       contents: { parts },
       config: config,
     }));
 
-    // Safely extract grounding information from the response candidates
+    if (!response || !response.text) {
+      throw new Error("EMPTY_RESPONSE: The AI returned an empty response.");
+    }
+
     const groundingChunks = response.candidates?.[0]?.groundingMetadata?.groundingChunks;
     const sources = groundingChunks?.map((chunk: any) => ({
       title: chunk.web?.title || 'Grounding Source',
@@ -122,12 +116,7 @@ export const generateAcademicContent = async (input: AcademicInput) => {
       sources: sources
     };
   } catch (error: any) {
-    console.error("Content generation failed after retries:", error);
-    
-    if (error.message?.includes('429') || error.status === 'RESOURCE_EXHAUSTED' || error.message?.toLowerCase().includes('quota')) {
-      throw new Error("QUOTA_EXHAUSTED: The AI service is currently at its limit. Please wait a minute before trying again.");
-    }
-    
+    console.error("Content generation failed:", error);
     throw error;
   }
 };

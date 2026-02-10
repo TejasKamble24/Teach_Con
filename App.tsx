@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from 'react';
 import { AcademicInput, ContentType, ProprietaryFile, UserRole, UsageEvent, ViewEvent } from './types';
 import AcademicForm from './components/AcademicForm';
@@ -83,12 +82,15 @@ const App: React.FC = () => {
       setActiveFile(newFile);
       setIsViewing(true);
     } catch (err: any) {
-      if (err.message?.includes('QUOTA_EXHAUSTED')) {
-        setError("The AI service is processing many requests. We tried several times, but the limit is still active. Please wait 60 seconds and try your request again.");
-      } else {
-        setError("Generation failed. Please check your inputs or try a different file/link.");
-      }
       console.error("App layer catch:", err);
+      const msg = err.message?.toLowerCase() || "";
+      if (msg.includes('quota') || msg.includes('429') || msg.includes('limit')) {
+        setError("The AI service is processing many requests. Please wait a minute and try again.");
+      } else if (msg.includes('api key') || msg.includes('403') || msg.includes('401')) {
+        setError("Invalid API Key. Please check your environment configuration.");
+      } else {
+        setError(`Generation failed: ${err.message || "Unknown error"}. Please check your inputs or try again.`);
+      }
     } finally {
       setLoading(false);
     }
@@ -196,7 +198,7 @@ const App: React.FC = () => {
                 </svg>
               </div>
               <div>
-                <p className="font-black uppercase text-xs tracking-widest mb-1">Quota Warning</p>
+                <p className="font-black uppercase text-xs tracking-widest mb-1">Service Alert</p>
                 <p className="text-sm opacity-90 font-medium">{error}</p>
                 <div className="mt-4">
                   <button 
