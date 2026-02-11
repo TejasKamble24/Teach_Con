@@ -13,6 +13,7 @@ const App: React.FC = () => {
   const [activeFile, setActiveFile] = useState<ProprietaryFile | null>(null);
   const [isViewing, setIsViewing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [showKeyPicker, setShowKeyPicker] = useState(false);
   
   // Storage for usage tracking
   const [creationLog, setCreationLog] = useState<UsageEvent[]>(() => {
@@ -45,6 +46,7 @@ const App: React.FC = () => {
   const handleGenerate = async (input: AcademicInput) => {
     setLoading(true);
     setError(null);
+    setShowKeyPicker(false);
     try {
       const result = await generateAcademicContent(input);
       
@@ -70,7 +72,6 @@ const App: React.FC = () => {
         version: '1.3.0'
       };
 
-      // Log creation
       const newCreation: UsageEvent = {
         teacherName: input.teacherName,
         contentType: input.contentType,
@@ -85,14 +86,27 @@ const App: React.FC = () => {
       console.error("App layer catch:", err);
       const msg = err.message?.toLowerCase() || "";
       if (msg.includes('quota') || msg.includes('429') || msg.includes('limit')) {
-        setError("The AI service is processing many requests. Please wait a minute and try again.");
-      } else if (msg.includes('api key') || msg.includes('403') || msg.includes('401')) {
-        setError("Invalid API Key. Please check your environment configuration.");
+        setError("Service is busy. Please wait a moment and try again.");
+      } else if (msg.includes('api key') || msg.includes('403') || msg.includes('401') || msg.includes('not found')) {
+        setError("Invalid or inactive API Key detected. You must select a valid API key from a paid project to continue.");
+        setShowKeyPicker(true);
       } else {
-        setError(`Generation failed: ${err.message || "Unknown error"}. Please check your inputs or try again.`);
+        setError(`Generation failed: ${err.message || "Unknown error"}. Check your inputs or try a different reference.`);
       }
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleOpenKeyPicker = async () => {
+    if (window.aistudio?.openSelectKey) {
+      await window.aistudio.openSelectKey();
+      setError(null);
+      setShowKeyPicker(false);
+      // After selection, the page might reload or variables update. 
+      // User can then click generate again.
+    } else {
+      window.open('https://ai.google.dev/gemini-api/docs/billing', '_blank');
     }
   };
 
@@ -191,23 +205,45 @@ const App: React.FC = () => {
           )}
           
           {error && (
-            <div className="max-w-4xl mx-auto w-full bg-red-50 border border-red-200 p-6 rounded-3xl flex gap-4 text-red-700 shadow-sm animate-in fade-in zoom-in">
-              <div className="bg-red-100 p-2 rounded-xl self-start">
-                <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
-                  <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clipRule="evenodd" />
-                </svg>
-              </div>
-              <div>
-                <p className="font-black uppercase text-xs tracking-widest mb-1">Service Alert</p>
-                <p className="text-sm opacity-90 font-medium">{error}</p>
-                <div className="mt-4">
-                  <button 
-                    onClick={() => setError(null)}
-                    className="text-[10px] font-black uppercase tracking-widest bg-white border border-red-200 px-4 py-2 rounded-lg hover:bg-red-100 transition-all text-red-600 shadow-sm"
-                  >
-                    Clear Alert
-                  </button>
+            <div className="max-w-4xl mx-auto w-full bg-white border border-slate-200 p-8 rounded-[40px] shadow-2xl space-y-6 animate-in fade-in zoom-in">
+              <div className="flex gap-4 text-slate-700">
+                <div className="bg-red-50 text-red-600 p-3 rounded-2xl self-start">
+                  <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" viewBox="0 0 20 20" fill="currentColor">
+                    <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clipRule="evenodd" />
+                  </svg>
                 </div>
+                <div className="space-y-2">
+                  <p className="font-black uppercase text-xs tracking-widest text-slate-400">Security & Configuration Alert</p>
+                  <p className="text-lg font-bold text-slate-800 leading-tight">{error}</p>
+                  <p className="text-sm text-slate-500 font-medium">
+                    This usually occurs if the environment variable <code>API_KEY</code> is missing or if the current project does not have the necessary billing enabled.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap gap-3 pt-2">
+                {showKeyPicker && (
+                  <button 
+                    onClick={handleOpenKeyPicker}
+                    className="bg-blue-600 hover:bg-blue-700 text-white px-8 py-4 rounded-2xl text-xs font-black uppercase tracking-widest transition-all shadow-xl shadow-blue-500/20 active:scale-[0.98]"
+                  >
+                    Configure API Access
+                  </button>
+                )}
+                <a 
+                  href="https://ai.google.dev/gemini-api/docs/billing" 
+                  target="_blank" 
+                  rel="noopener noreferrer"
+                  className="bg-slate-100 hover:bg-slate-200 text-slate-600 px-8 py-4 rounded-2xl text-xs font-black uppercase tracking-widest transition-all border border-slate-200 active:scale-[0.98]"
+                >
+                  Billing Docs
+                </a>
+                <button 
+                  onClick={() => setError(null)}
+                  className="px-8 py-4 rounded-2xl text-xs font-black uppercase tracking-widest text-slate-400 hover:text-slate-600 transition-all"
+                >
+                  Dismiss
+                </button>
               </div>
             </div>
           )}
@@ -219,7 +255,7 @@ const App: React.FC = () => {
           <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse"></div>
           <span>Secure Platform Active — Role: {userRole}</span>
         </div>
-        <span>© 2024 teach-con Academic Content Platform — Engine v5.4.2</span>
+        <span>© 2024 teach-con Academic Content Platform — Engine v5.5.0</span>
       </footer>
     </div>
   );

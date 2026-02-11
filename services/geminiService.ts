@@ -1,8 +1,6 @@
 import { GoogleGenAI, GenerateContentResponse } from "@google/genai";
 import { AcademicInput, ContentType } from "../types";
 
-const getAiClient = () => new GoogleGenAI({ apiKey: process.env.API_KEY as string });
-
 async function withRetry<T>(fn: () => Promise<T>, maxRetries = 3, initialDelay = 1000): Promise<T> {
   let lastError: any;
   for (let i = 0; i <= maxRetries; i++) {
@@ -28,9 +26,11 @@ async function withRetry<T>(fn: () => Promise<T>, maxRetries = 3, initialDelay =
 }
 
 export const generateAcademicContent = async (input: AcademicInput) => {
-  // Use gemini-3-flash-preview for high reliability and speed
-  const modelName = 'gemini-3-flash-preview';
-  const ai = getAiClient();
+  // Use gemini-flash-lite-latest (Gemini 2.5 Flash Lite) for high reliability across accounts
+  const modelName = 'gemini-flash-lite-latest';
+  
+  // Re-instantiate client to ensure we use the latest injected key
+  const ai = new GoogleGenAI({ apiKey: process.env.API_KEY as string });
   
   const systemInstruction = `
     As an AI-powered Secure Academic Content Generator, generate professional academic material.
@@ -57,13 +57,13 @@ export const generateAcademicContent = async (input: AcademicInput) => {
     temperature: 0.7,
   };
 
+  // Note: Reference link is passed in text for standard keys to avoid tool-specific 403 errors
   if (input.link) {
-    prompt += `\n\nREFERENCE LINK: ${input.link}\nPlease process this source.`;
-    config.tools = [{ googleSearch: {} }];
+    prompt += `\n\nREFERENCE LINK TO ANALYZE: ${input.link}\nPlease incorporate key context from this resource into the content.`;
   }
 
   if (input.fileContent) {
-    prompt += `\n\nIMPORTANT: Use file (${input.fileContent.fileName}) as source.`;
+    prompt += `\n\nIMPORTANT: Use provided file (${input.fileContent.fileName}) as primary source material.`;
     if (input.chapter) {
       prompt += `\nFOCUS EXCLUSIVELY on "${input.chapter}".`;
     }
@@ -90,7 +90,7 @@ export const generateAcademicContent = async (input: AcademicInput) => {
         inlineData: { data: input.fileContent.data, mimeType: input.fileContent.mimeType }
       });
     } else {
-      parts[parts.length-1].text += `\n\nFile Content:\n${input.fileContent.data}`;
+      parts[parts.length-1].text += `\n\nRaw Source Content:\n${input.fileContent.data}`;
     }
   }
 
@@ -105,15 +105,9 @@ export const generateAcademicContent = async (input: AcademicInput) => {
       throw new Error("EMPTY_RESPONSE: The AI returned an empty response.");
     }
 
-    const groundingChunks = response.candidates?.[0]?.groundingMetadata?.groundingChunks;
-    const sources = groundingChunks?.map((chunk: any) => ({
-      title: chunk.web?.title || 'Grounding Source',
-      uri: chunk.web?.uri
-    })).filter((s: any) => s.uri);
-
     return {
       text: response.text,
-      sources: sources
+      sources: [] // Search results removed for general compatibility
     };
   } catch (error: any) {
     console.error("Content generation failed:", error);
